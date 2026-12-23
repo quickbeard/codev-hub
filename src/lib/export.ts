@@ -3,24 +3,28 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	renameSync,
+	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { readAgentConfig } from "@/lib/configure.js";
 import { logDebug, logInfo, logWarn } from "@/lib/log.js";
-import { renderMarkdown } from "@/lib/markdown.js";
+import { parseSessionHeader, renderMarkdown } from "@/lib/markdown.js";
 import {
 	agentLogsDir,
 	buildFilename,
 	cliLogsDir,
+	formatUtcTimestamp,
 	projectLogsDir,
 } from "@/lib/paths.js";
 import {
 	computeSessionStatistics,
 	StatisticsCollector,
 } from "@/lib/statistics.js";
-import type { Agent, Provider } from "@/providers/types.js";
+import { AGENTS, type Agent, type Provider } from "@/providers/types.js";
 
 export interface ExportSummary {
 	outDir: string;
@@ -101,6 +105,36 @@ export function migrateLegacyAgentLogs(): void {
 	}
 }
 
+export function renameLegacyExports(outDir: string): void {
+	for (const agent of AGENTS) {
+		const agentDir = join(outDir, agent);
+		if (!existsSync(agentDir)) continue;
+		for (const name of readdirSync(agentDir)) {
+			if (!name.endsWith(".md")) continue;
+			const path = join(agentDir, name);
+			try {
+				const header = parseSessionHeader(readFileSync(path, "utf8"));
+				if (!header) continue;
+				const target = buildFilename(header);
+				const timestamp = formatUtcTimestamp(header.createdAt);
+				if (name === target || !name.startsWith(timestamp)) continue;
+				const to = join(agentDir, target);
+				if (existsSync(to) && statSync(to).mtimeMs >= statSync(path).mtimeMs) {
+					rmSync(path);
+				} else {
+					renameSync(path, to);
+				}
+			} catch {
+				logWarn("failed to rename a legacy export", {
+					action: "export.rename",
+					outcome: "failure",
+					extra: { agent },
+				});
+			}
+		}
+	}
+}
+
 export async function runExport(
 	onStatus: StatusReporter = () => {},
 ): Promise<ExportSummary> {
@@ -108,6 +142,7 @@ export async function runExport(
 	migrateLegacyAgentLogs();
 	const outDir = projectLogsDir(cwd);
 	mkdirSync(outDir, { recursive: true });
+	renameLegacyExports(outDir);
 
 	const stats = new StatisticsCollector();
 	const summary: ExportSummary = {
