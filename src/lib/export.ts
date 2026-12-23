@@ -5,6 +5,8 @@ import {
 	readdirSync,
 	readFileSync,
 	renameSync,
+	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +17,7 @@ import {
 	agentLogsDir,
 	buildFilename,
 	cliLogsDir,
+	formatUtcTimestamp,
 	projectLogsDir,
 } from "@/lib/paths.js";
 import {
@@ -113,7 +116,14 @@ export function renameLegacyExports(outDir: string): void {
 				const header = parseSessionHeader(readFileSync(path, "utf8"));
 				if (!header) continue;
 				const target = buildFilename(header);
-				if (name !== target) renameSync(path, join(agentDir, target));
+				const timestamp = formatUtcTimestamp(header.createdAt);
+				if (name === target || !name.startsWith(timestamp)) continue;
+				const to = join(agentDir, target);
+				if (existsSync(to) && statSync(to).mtimeMs >= statSync(path).mtimeMs) {
+					rmSync(path);
+				} else {
+					renameSync(path, to);
+				}
 			} catch {
 				logWarn("failed to rename a legacy export", {
 					action: "export.rename",

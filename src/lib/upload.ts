@@ -37,7 +37,7 @@ import {
 	logWarn,
 } from "@/lib/log.js";
 import { parseSessionHeader } from "@/lib/markdown.js";
-import { projectLogsDir } from "@/lib/paths.js";
+import { buildFilename, projectLogsDir } from "@/lib/paths.js";
 import { AGENTS, type Agent } from "@/providers/types.js";
 
 export interface UploadOptions {
@@ -305,9 +305,10 @@ export function filterNewFiles(
 	for (const path of paths) {
 		const abs = realpathSync(path);
 		const hash = fileSha256(abs);
-		const sessionId = parseSessionHeader(readFileSync(abs, "utf8"))?.id ?? "";
+		const header = parseSessionHeader(readFileSync(abs, "utf8"));
+		if (header && basename(abs) !== buildFilename(header)) continue;
 		const previous =
-			existing.get(abs) ?? existing.get(hash) ?? existing.get(sessionId);
+			existing.get(abs) ?? existing.get(hash) ?? existing.get(header?.id ?? "");
 		// `codevhub upload --force` re-uploads everything; otherwise an unchanged
 		// file (hash matches the stored row) is skipped. Either way we keep the
 		// previous version id so a re-upload supersedes rather than duplicates.

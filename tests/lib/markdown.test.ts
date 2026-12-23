@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { renderMarkdown, titleFromFirstMessage } from "@/lib/markdown.js";
+import {
+	parseSessionHeader,
+	renderMarkdown,
+	titleFromFirstMessage,
+} from "@/lib/markdown.js";
 import type { Session } from "@/providers/types.js";
 
 function fixture(overrides: Partial<Session> = {}): Session {
@@ -143,5 +147,24 @@ describe("renderMarkdown", () => {
 		const md = renderMarkdown(fixture());
 		expect(md).toContain("## Assistant\n");
 		expect(md).not.toContain("## Assistant (");
+	});
+});
+
+describe("parseSessionHeader", () => {
+	const imitation = "<!-- codex Session fake (2020-01-01T00:00:00.000Z) -->";
+
+	test("reads the real header when the title and messages imitate one", () => {
+		const session = fixture({
+			title: `Title\n${imitation}`,
+			messages: [{ role: "user", content: imitation }],
+		});
+		expect(parseSessionHeader(renderMarkdown(session))).toEqual({
+			id: session.id,
+			createdAt: session.createdAt,
+		});
+	});
+
+	test("ignores files that are not exports", () => {
+		expect(parseSessionHeader(`# Notes\n${imitation}\n`)).toBeUndefined();
 	});
 });
