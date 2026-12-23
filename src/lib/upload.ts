@@ -303,9 +303,19 @@ export function filterNewFiles(
 ): UploadCandidate[] {
 	const out: UploadCandidate[] = [];
 	for (const path of paths) {
+		let content: string;
+		try {
+			content = readFileSync(path, "utf8");
+		} catch {
+			logWarn("skipped an unreadable log", {
+				action: "upload.file",
+				outcome: "failure",
+			});
+			continue;
+		}
 		const abs = realpathSync(path);
 		const hash = fileSha256(abs);
-		const header = parseSessionHeader(readFileSync(abs, "utf8"));
+		const header = parseSessionHeader(content);
 		if (header && basename(abs) !== buildFilename(header)) continue;
 		const previous =
 			existing.get(abs) ?? existing.get(hash) ?? existing.get(header?.id ?? "");

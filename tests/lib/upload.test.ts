@@ -1,4 +1,5 @@
 import {
+	chmodSync,
 	mkdirSync,
 	mkdtempSync,
 	realpathSync,
@@ -137,6 +138,18 @@ describe("upload helpers", () => {
 		expect(result).toHaveLength(1);
 		expect(result[0]?.previousVersionId).toBe("prev");
 	});
+
+	test.skipIf(process.platform === "win32")(
+		"skips an unreadable log and keeps the others",
+		() => {
+			const unreadable = writeLog("unreadable.md");
+			const readable = writeLog("readable.md");
+			chmodSync(unreadable, 0);
+			expect(
+				filterNewFiles([unreadable, readable], new Map()).map((c) => c.path),
+			).toEqual([realpathSync(readable)]);
+		},
+	);
 
 	describe("a log renamed since its last upload", () => {
 		const row = (
