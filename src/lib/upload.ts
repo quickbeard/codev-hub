@@ -36,6 +36,7 @@ import {
 	logInfo,
 	logWarn,
 } from "@/lib/log.js";
+import { parseSessionHeader } from "@/lib/markdown.js";
 import { projectLogsDir } from "@/lib/paths.js";
 import { AGENTS, type Agent } from "@/providers/types.js";
 
@@ -92,6 +93,7 @@ export interface ExistingConversation {
 	id: string;
 	local_file_path: string | null;
 	local_content_hash: string | null;
+	session_external_id: string | null;
 	uploaded_at: string | null;
 }
 
@@ -278,6 +280,22 @@ export function fileSha256(path: string): string {
 	return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+export function indexUploads(
+	rows: ExistingConversation[],
+	index = new Map<string, ExistingConversation>(),
+): Map<string, ExistingConversation> {
+	for (const row of rows) {
+		for (const key of [
+			row.local_file_path,
+			row.local_content_hash,
+			row.session_external_id,
+		]) {
+			if (key && !index.has(key)) index.set(key, row);
+		}
+	}
+	return index;
+}
+
 export function filterNewFiles(
 	paths: string[],
 	existing: Map<string, ExistingConversation>,
@@ -287,7 +305,9 @@ export function filterNewFiles(
 	for (const path of paths) {
 		const abs = realpathSync(path);
 		const hash = fileSha256(abs);
-		const previous = existing.get(abs);
+		const sessionId = parseSessionHeader(readFileSync(abs, "utf8"))?.id ?? "";
+		const previous =
+			existing.get(abs) ?? existing.get(hash) ?? existing.get(sessionId);
 		// `codevhub upload --force` re-uploads everything; otherwise an unchanged
 		// file (hash matches the stored row) is skipped. Either way we keep the
 		// previous version id so a re-upload supersedes rather than duplicates.
@@ -338,14 +358,14 @@ async function fetchExistingUploads(
 	config: AnalysisBackendConfig,
 	accessToken: string,
 ): Promise<Map<string, ExistingConversation>> {
-	const byPath = new Map<string, ExistingConversation>();
+	const existing = new Map<string, ExistingConversation>();
 	for (let page = 0; page < MAX_PAGES; page++) {
 		const from = page * PAGE_SIZE;
 		const to = from + PAGE_SIZE - 1;
 		const url = new URL(`${config.url}/rest/v1/conversations`);
 		url.searchParams.set(
 			"select",
-			"id,local_file_path,local_content_hash,uploaded_at",
+			"id,local_file_path,local_content_hash,session_external_id,uploaded_at",
 		);
 		url.searchParams.set("order", "uploaded_at.desc");
 		const res = await loggedFetch("analysis-backend.conversations", url, {
@@ -369,15 +389,11 @@ async function fetchExistingUploads(
 			);
 		}
 		const rows = (await res.json()) as ExistingConversation[];
-		for (const row of rows) {
-			if (row.local_file_path && !byPath.has(row.local_file_path)) {
-				byPath.set(row.local_file_path, row);
-			}
-		}
+		indexUploads(rows, existing);
 		// A short page means we've drained the table — no further request needed.
 		if (rows.length < PAGE_SIZE) break;
 	}
-	return byPath;
+	return existing;
 }
 
 async function uploadFile(

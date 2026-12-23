@@ -13,7 +13,6 @@ import {
 	buildFilename,
 	cliLogsDir,
 	formatUtcTimestamp,
-	generateSlug,
 	projectFolderName,
 	projectLogsDir,
 } from "@/lib/paths.js";
@@ -100,53 +99,25 @@ describe("formatUtcTimestamp", () => {
 	});
 });
 
-describe("generateSlug", () => {
-	test("takes the first 4 words, lowercased and hyphenated", () => {
-		expect(generateSlug("Help me fix the login bug in auth.ts")).toBe(
-			"help-me-fix-the",
-		);
-	});
-
-	test("returns empty string for empty message", () => {
-		expect(generateSlug("")).toBe("");
-	});
-
-	test("returns empty string for punctuation-only message", () => {
-		expect(generateSlug("...!!!???")).toBe("");
-	});
-
-	test("expands @ into 'at'", () => {
-		expect(generateSlug("Fix bug in @app/users.ts")).toBe("fix-bug-in-at");
-	});
-
-	test("strips Unicode accents", () => {
-		expect(generateSlug("Refactor café module please")).toBe(
-			"refactor-cafe-module-please",
-		);
-	});
-});
-
 describe("buildFilename", () => {
-	test("appends slug after timestamp when first user message exists", () => {
+	const createdAt = new Date(Date.UTC(2026, 3, 27, 18, 32, 5));
+
+	test("uses only the timestamp and session id, never the first message", () => {
 		const session = {
-			id: "abc",
+			id: "abcdefab-1234-5678-9abc-def012345678",
 			agent: "claude-code" as const,
-			createdAt: new Date(Date.UTC(2026, 3, 27, 18, 32, 5)),
-			firstUserMessage: "Help me fix the login bug",
+			createdAt,
+			firstUserMessage: "Synthetic@Passw0rd#Demo is my password",
 			messages: [],
 		};
 		expect(buildFilename(session)).toBe(
-			"2026-04-27_18-32-05Z-help-me-fix-the.md",
+			"2026-04-27_18-32-05Z-abcdefab-1234-5678-9abc-def012345678.md",
 		);
 	});
 
-	test("uses bare timestamp when no first user message", () => {
-		const session = {
-			id: "abc",
-			agent: "codex" as const,
-			createdAt: new Date(Date.UTC(2026, 3, 27, 19, 15, 22)),
-			messages: [],
-		};
-		expect(buildFilename(session)).toBe("2026-04-27_19-15-22Z.md");
+	test("replaces path separators and other unsafe characters in the id", () => {
+		expect(buildFilename({ id: "../a\\b:c", createdAt })).toBe(
+			"2026-04-27_18-32-05Z----a-b-c.md",
+		);
 	});
 });

@@ -11,8 +11,10 @@ import type { MockInstance } from "vitest";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as auth from "@/lib/auth.js";
 import {
+	type ExistingConversation,
 	fileSha256,
 	filterNewFiles,
+	indexUploads,
 	isRefreshableError,
 	listMarkdownLogs,
 	runUpload,
@@ -85,6 +87,7 @@ describe("upload helpers", () => {
 					id: "prev",
 					local_file_path: abs,
 					local_content_hash: hash,
+					session_external_id: null,
 					uploaded_at: null,
 				},
 			],
@@ -102,6 +105,7 @@ describe("upload helpers", () => {
 					id: "prev",
 					local_file_path: abs,
 					local_content_hash: "old",
+					session_external_id: null,
 					uploaded_at: null,
 				},
 			],
@@ -122,6 +126,7 @@ describe("upload helpers", () => {
 					id: "prev",
 					local_file_path: abs,
 					local_content_hash: hash,
+					session_external_id: null,
 					uploaded_at: null,
 				},
 			],
@@ -131,6 +136,50 @@ describe("upload helpers", () => {
 		const result = filterNewFiles([path], existing, true);
 		expect(result).toHaveLength(1);
 		expect(result[0]?.previousVersionId).toBe("prev");
+	});
+
+	describe("a log renamed since its last upload", () => {
+		const row = (
+			id: string,
+			hash: string,
+			sessionId: string | null,
+		): ExistingConversation => ({
+			id,
+			local_file_path: "/old/2026-04-27_18-32-05Z-help-me-fix.md",
+			local_content_hash: hash,
+			session_external_id: sessionId,
+			uploaded_at: null,
+		});
+		const content =
+			"# x\n\n<!-- codex Session session-1 (2026-04-27T18:32:05.000Z) -->\n";
+
+		test("is skipped when the content is unchanged", () => {
+			const path = writeLog("new.md", content);
+			const existing = indexUploads([
+				row("prev", fileSha256(path), "session-1"),
+			]);
+			expect(filterNewFiles([path], existing)).toEqual([]);
+		});
+
+		test("supersedes the old row when the content changed", () => {
+			const path = writeLog("new.md", content);
+			const existing = indexUploads([
+				row("newest", "old-2", "session-1"),
+				row("older", "old-1", "session-1"),
+			]);
+			expect(filterNewFiles([path], existing)[0]?.previousVersionId).toBe(
+				"newest",
+			);
+		});
+
+		test("is skipped when the matching row is not processed yet", () => {
+			const path = writeLog("new.md", content);
+			const existing = indexUploads([
+				row("pending", fileSha256(path), null),
+				row("processed", "old", "session-1"),
+			]);
+			expect(filterNewFiles([path], existing)).toEqual([]);
+		});
 	});
 });
 
@@ -321,6 +370,7 @@ describe("runUpload", () => {
 							id: "prev",
 							local_file_path: abs,
 							local_content_hash: hash,
+							session_external_id: null,
 							uploaded_at: null,
 						},
 					]),
@@ -649,6 +699,7 @@ describe("runUpload", () => {
 						id: `prev-${i}`,
 						local_file_path: `/tmp/old-${i}.md`,
 						local_content_hash: "old",
+						session_external_id: null,
 						uploaded_at: null,
 					}));
 					return new Response(JSON.stringify(rows), {
@@ -662,6 +713,7 @@ describe("runUpload", () => {
 							id: "match",
 							local_file_path: abs,
 							local_content_hash: hash,
+							session_external_id: null,
 							uploaded_at: null,
 						},
 					]),
