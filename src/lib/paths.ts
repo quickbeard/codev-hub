@@ -98,29 +98,9 @@ export function formatUtcTimestamp(date: Date): string {
 	return `${yyyy}-${mm}-${dd}_${hh}-${mi}-${ss}Z`;
 }
 
-export function buildFilename(session: Session): string {
-	const ts = formatUtcTimestamp(session.createdAt);
-	const slug = generateSlug(session.firstUserMessage ?? "");
-	return slug ? `${ts}-${slug}.md` : `${ts}.md`;
-}
-
-// Lowercases, strips Unicode marks, swaps a few common symbols for words,
-// drops other punctuation, takes the first 4 tokens, joins with `-`. Mirrors
-// vtnet's GenerateFilenameFromUserMessage so filenames feel consistent.
-export function generateSlug(message: string): string {
-	if (!message) return "";
-	const normalized = message
-		.normalize("NFD")
-		.replace(/[̀-ͯ]/g, "")
-		.toLowerCase()
-		.replace(/@/g, " at ")
-		.replace(/&/g, " and ")
-		.replace(/#/g, " hash ")
-		.replace(/[^a-z0-9\s]+/g, " ");
-	const words = normalized.split(/\s+/).filter(Boolean).slice(0, 4);
-	if (words.length === 0) return "";
-	return words
-		.join("-")
-		.replace(/-+/g, "-")
-		.replace(/^-+|-+$/g, "");
+export function buildFilename({
+	id,
+	createdAt,
+}: Pick<Session, "id" | "createdAt">): string {
+	return `${formatUtcTimestamp(createdAt)}-${id.replace(/[^\w-]/g, "-")}.md`;
 }

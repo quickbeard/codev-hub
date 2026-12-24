@@ -28,7 +28,7 @@ export function renderMarkdown(session: Session): string {
 	const lines: string[] = [];
 	lines.push(HEADER, "");
 	const title =
-		session.title ||
+		session.title?.replace(/\s+/g, " ").trim() ||
 		(session.firstUserMessage
 			? titleFromFirstMessage(session.firstUserMessage)
 			: undefined) ||
@@ -64,6 +64,17 @@ export function renderMarkdown(session: Session): string {
 	}
 
 	return `${lines.join("\n").trimEnd()}\n`;
+}
+
+export function parseSessionHeader(
+	markdown: string,
+): Pick<Session, "id" | "createdAt"> | undefined {
+	if (!markdown.startsWith(HEADER)) return undefined;
+	const match = /^<!-- \S+ Session (\S+) \(([^)]+)\)/m.exec(markdown);
+	if (!match?.[1] || !match[2]) return undefined;
+	const createdAt = new Date(match[2]);
+	if (Number.isNaN(createdAt.getTime())) return undefined;
+	return { id: match[1], createdAt };
 }
 
 // Picks a fence longer than any run of backticks in `content`, so user-supplied
