@@ -549,9 +549,7 @@ export function validateReadinessOutput(
 		output.recommendations.some(
 			(v) =>
 				typeof v !== "string" &&
-				(typeof v?.criterionKey !== "string" ||
-					typeof v.action !== "string" ||
-					!v.action.trim()),
+				(typeof v?.criterionKey !== "string" || typeof v.action !== "string"),
 		)
 	)
 		errors.push(

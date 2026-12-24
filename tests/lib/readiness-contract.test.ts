@@ -81,7 +81,7 @@ describe("readiness contract", () => {
 			{ criterionKey: READINESS_CRITERION_IDS[0] ?? "", action: "Add lint." },
 		];
 		expect(validateReadinessOutput(output, process.cwd())).toEqual([]);
-		output.recommendations = [{ criterionKey: "x", action: " " }];
+		output.recommendations = [{ criterionKey: "x" } as never];
 		expect(validateReadinessOutput(output, process.cwd())).not.toEqual([]);
 	});
 
