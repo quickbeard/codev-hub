@@ -546,9 +546,17 @@ export function validateReadinessOutput(
 	if (
 		!Array.isArray(output.recommendations) ||
 		output.recommendations.length > 3 ||
-		output.recommendations.some((v) => typeof v !== "string")
+		output.recommendations.some(
+			(v) =>
+				typeof v !== "string" &&
+				(typeof v?.criterionKey !== "string" ||
+					typeof v.action !== "string" ||
+					!v.action.trim()),
+		)
 	)
-		errors.push("recommendations must contain at most 3 strings.");
+		errors.push(
+			"recommendations must contain at most 3 strings or { criterionKey, action } objects.",
+		);
 	if (output.model !== null && typeof output.model !== "string")
 		errors.push("model must be a string or null.");
 	return errors;
