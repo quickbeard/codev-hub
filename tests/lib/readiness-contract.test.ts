@@ -75,6 +75,16 @@ describe("readiness contract", () => {
 		expect(validateReadinessOutput(validOutput(), process.cwd())).toEqual([]);
 	});
 
+	it("accepts recommendation objects from the output schema", () => {
+		const output = validOutput();
+		output.recommendations = [
+			{ criterionKey: READINESS_CRITERION_IDS[0] ?? "", action: "Add lint." },
+		];
+		expect(validateReadinessOutput(output, process.cwd())).toEqual([]);
+		output.recommendations = [{ criterionKey: "x" } as never];
+		expect(validateReadinessOutput(output, process.cwd())).not.toEqual([]);
+	});
+
 	it("rejects missing criteria and evidence outside the repository", () => {
 		const output = validOutput();
 		delete output.criteria[READINESS_CRITERION_IDS[0] ?? ""];
